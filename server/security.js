@@ -7,7 +7,15 @@ function parseCookies(req) {
   String(req.headers.cookie || '').split(';').forEach(part => {
     const index = part.indexOf('=')
     if (index <= 0) return
-    out[part.slice(0, index).trim()] = decodeURIComponent(part.slice(index + 1).trim())
+    const raw = part.slice(index + 1).trim()
+    let value = raw
+    try {
+      value = decodeURIComponent(raw)
+    } catch (_error) {
+      // 畸形百分号编码来自客户端输入，不能让它冒泡成 500。
+      // 保留原值即可：它不会命中服务端随机 token，最终按“未登录”处理。
+    }
+    out[part.slice(0, index).trim()] = value
   })
   return out
 }

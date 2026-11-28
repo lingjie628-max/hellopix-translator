@@ -85,6 +85,15 @@ test('rejects unauthenticated and forged legacy cookies', async t => {
   assert.equal(response.status, 401)
 })
 
+test('malformed percent-encoding in cookies is treated as unauthenticated', async t => {
+  const api = await startApi()
+  t.after(api.close)
+  const response = await request(api.base, '/apis/user/dashboard', {
+    headers: { Cookie: 'pix_user=%' }
+  })
+  assert.equal(response.status, 401, '畸形 Cookie 不能把鉴权接口打成 500')
+})
+
 test('desktop session requires bound device and CSRF for writes', async t => {
   const api = await startApi()
   t.after(api.close)
