@@ -667,6 +667,20 @@ test('发送翻译关闭时：非中文仍按原行为发送', async () => {
   } finally { h.close() }
 })
 
+test('发送翻译开启但目标语言是中文：中文源文仍必须拦截并说明配置冲突', async () => {
+  const h = await mount({ prefs: { transSend: true, sendTo: 'zh' } })
+  try {
+    h.composer.textContent = '你好'
+    assert.equal(h.pressEnter(), true, '中文源文不能被当成“已经是目标语言”直接发送')
+    await settle()
+    assert.equal(h.translateCalls.length, 0)
+    assert.deepEqual(h.sent, [], '中文原文绝不能出网')
+    const notice = h.doc.getElementById('pix-translate-notice')
+    assert.ok(notice)
+    assert.match(notice.textContent, /目标语言也是中文/)
+  } finally { h.close() }
+})
+
 test('英文发英文：本地已能确认是目标语言 → 跳过翻译，原样发送', async () => {
   // ## 这条断言变过两次，两次都是被真机问题逼出来的
   //

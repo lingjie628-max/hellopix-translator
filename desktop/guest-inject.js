@@ -1997,6 +1997,10 @@ function installVoiceConversionBridge () {
     return true
   }
 
+  function isChineseTarget(value) {
+    return /^zh(?:-|$)/i.test(String(value || '').trim())
+  }
+
   /**
    * 解析一条消息，返回结构化字段。
    *
@@ -2934,6 +2938,7 @@ function installVoiceConversionBridge () {
     ENGINE_RETIRED: '翻译通道已下架，请在通道列表里换一个',
     TRANSLATE_FAILED: '翻译服务暂不可用，请稍后重试',
     SEND_CHINESE_BLOCKED: '检测到中文输入，已拦截发送。请改用目标语言，或在翻译设置中开启「发送翻译」。',
+    SEND_TARGET_CHINESE_BLOCKED: '检测到中文输入，但发送翻译的目标语言也是中文，无法发送非中文内容。',
     // 网络传输层：与"翻译服务坏了"分开说，否则用户会一直以为是我们这边的问题。
     NETWORK_UNREACHABLE: '连不上服务器，请检查网络后重试',
     NETWORK_TIMEOUT: '服务器响应超时，请稍后重试',
@@ -5083,23 +5088,28 @@ function installVoiceConversionBridge () {
    *
    * 产品规则：
    *   · 发送翻译关闭 → 中文一个字都不许发出去，必须提示用户；
-   *   · 发送翻译开启 → 完全不在这里处理，交给下面的翻译状态机
-   *     翻成目标语言，翻译成功后才自动发送。
+   *   · 发送翻译开启且目标不是中文 → 完全不在这里处理，交给下面的翻译状态机
+   *     翻成目标语言，翻译成功后才自动发送；
+   *   · 发送翻译开启但目标就是中文 → 无目标语言可翻，仍按中文拦截并提示配置冲突。
    *
    * 本闸独立于 WhatsApp 自己的发送实现，同时覆盖 Enter、beforeinput 和发送按钮。
    * 不修改输入框，用户可以直接把中文改成目标语言后再次发送。
    */
   function guardChineseWithoutTranslation(event, box) {
-    if (prefs.transSend) return false
     const text = readComposer(box)
     if (!hasChinese(text)) return false
+    if (prefs.transSend && !isChineseTarget(prefs.sendTo)) return false
     blockEvent(event)
     trace('SEND_CHINESE_BLOCKED', {
       via: (event && event.type) || '-',
-      chars: text.length
+      chars: text.length,
+      transSend: !!prefs.transSend,
+      targetIsChinese: isChineseTarget(prefs.sendTo)
     })
     notifyTranslateIssue({
-      code: 'SEND_CHINESE_BLOCKED',
+      code: prefs.transSend
+        ? 'SEND_TARGET_CHINESE_BLOCKED'
+        : 'SEND_CHINESE_BLOCKED',
       gapMs: 3000
     })
     return true
