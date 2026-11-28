@@ -21,7 +21,8 @@ set -euo pipefail
 APP=/opt/hello-pix
 SSH_KEY="$HOME/.ssh/pikesi_deploy"
 SSH_HOST="${SSH_HOST:-38.55.254.63}"
-SSH_PORT="${SSH_PORT:-30071}"
+# 2026-11-12 迁移后的马来西亚主机使用标准 22；30071 是旧主机的 SSH 端口。
+SSH_PORT="${SSH_PORT:-22}"
 
 # ── 部署前连通性预检 ────────────────────────────────────────────────
 #
