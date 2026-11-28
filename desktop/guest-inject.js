@@ -2933,6 +2933,7 @@ function installVoiceConversionBridge () {
     ENGINE_NOT_CONFIGURED: '当前账号没有可用的翻译通道，请联系客服',
     ENGINE_RETIRED: '翻译通道已下架，请在通道列表里换一个',
     TRANSLATE_FAILED: '翻译服务暂不可用，请稍后重试',
+    SEND_CHINESE_BLOCKED: '检测到中文输入，已拦截发送。请改用目标语言，或在翻译设置中开启「发送翻译」。',
     // 网络传输层：与"翻译服务坏了"分开说，否则用户会一直以为是我们这边的问题。
     NETWORK_UNREACHABLE: '连不上服务器，请检查网络后重试',
     NETWORK_TIMEOUT: '服务器响应超时，请稍后重试',
@@ -2956,7 +2957,11 @@ function installVoiceConversionBridge () {
     if (!text) return ''
     const now = Date.now()
     const key = code + '|' + text
-    if (now - (noticeSeenAt.get(key) || 0) < NOTICE_GAP_MS) return ''
+    const requestedGapMs = Number(resp && resp.gapMs)
+    const gapMs = Number.isFinite(requestedGapMs) && requestedGapMs > 0
+      ? requestedGapMs
+      : NOTICE_GAP_MS
+    if (now - (noticeSeenAt.get(key) || 0) < gapMs) return ''
     noticeSeenAt.set(key, now)
     try {
       const doc = typeof document === 'undefined' ? null : document
@@ -5073,6 +5078,33 @@ function installVoiceConversionBridge () {
     return true
   }
 
+  /**
+   * 发送翻译关闭时，中文正文的硬拦截。
+   *
+   * 产品规则：
+   *   · 发送翻译关闭 → 中文一个字都不许发出去，必须提示用户；
+   *   · 发送翻译开启 → 完全不在这里处理，交给下面的翻译状态机
+   *     翻成目标语言，翻译成功后才自动发送。
+   *
+   * 本闸独立于 WhatsApp 自己的发送实现，同时覆盖 Enter、beforeinput 和发送按钮。
+   * 不修改输入框，用户可以直接把中文改成目标语言后再次发送。
+   */
+  function guardChineseWithoutTranslation(event, box) {
+    if (prefs.transSend) return false
+    const text = readComposer(box)
+    if (!hasChinese(text)) return false
+    blockEvent(event)
+    trace('SEND_CHINESE_BLOCKED', {
+      via: (event && event.type) || '-',
+      chars: text.length
+    })
+    notifyTranslateIssue({
+      code: 'SEND_CHINESE_BLOCKED',
+      gapMs: 3000
+    })
+    return true
+  }
+
   function onKeyDown(event) {
     // 我们自己的界面（失败提示里的两个按钮）不是 WhatsApp 的输入区，
     // 一律放行 —— 否则按钮上的 Enter 会被当成"要不要翻译"重新走一遍。
@@ -5085,7 +5117,6 @@ function installVoiceConversionBridge () {
     // 这里只放行、不复位 —— 复位交给 fireSend 的 finally，避免"第一次事件把标记吃掉，
     // 我们自己的后续事件反而被拦"。
     if (suppression && isSendEnter(event)) return
-    if (!prefs.transSend) return
     if (event.defaultPrevented) return
     if (!isSendEnter(event)) return
     const box = sendTargetBox(event)
@@ -5093,13 +5124,14 @@ function installVoiceConversionBridge () {
       traceSkip('keydown', event, box)
       return
     }
+    if (guardChineseWithoutTranslation(event, box)) return
+    if (!prefs.transSend) return
     safeIntercept(event, box)
   }
 
   function onBeforeInput(event) {
     if (eventIsOwnUi(event)) return
     if (event.inputType === 'insertParagraph' && guardBusySend(event)) return
-    if (!prefs.transSend) return
     if (suppression) return
     if (event.inputType !== 'insertParagraph') return
     const box = sendTargetBox(event)
@@ -5107,6 +5139,8 @@ function installVoiceConversionBridge () {
       traceSkip('beforeinput', event, box)
       return
     }
+    if (guardChineseWithoutTranslation(event, box)) return
+    if (!prefs.transSend) return
     safeIntercept(event, box)
   }
 
@@ -5119,7 +5153,6 @@ function installVoiceConversionBridge () {
     // 顺序同样不能反 —— 必须在 suppression 之前，否则 fireSend 发起的那一次会溜过去。
     if (guardBusySend(event)) return
     if (suppression) return
-    if (!prefs.transSend) return
     if (!looksLikeSend(event.target)) {
       // 「点发送按钮」这条通道最容易静默失效：附件预览面板等新结构下，
       // 发送按钮可能不带 aria-label/data-icon="send"，looksLikeSend 会漏判。
@@ -5131,6 +5164,8 @@ function installVoiceConversionBridge () {
     const box = sendTargetBox(event)
     if (!box) { traceSkip('click-no-box', event, null); return }
     if (!readComposer(box).trim()) { traceSkip('click-empty-box', event, box); return }
+    if (guardChineseWithoutTranslation(event, box)) return
+    if (!prefs.transSend) return
     safeIntercept(event, box)
   }
 

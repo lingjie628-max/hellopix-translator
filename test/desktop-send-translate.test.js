@@ -628,14 +628,42 @@ test('中文输入法 composition 状态的 Enter：不拦截', async () => {
   } finally { h.close() }
 })
 
-test('发送翻译关闭时：不拦截，原文照常发送', async () => {
+test('发送翻译关闭时：中文必须拦截、提示，并保留原文', async () => {
   const h = await mount({ prefs: { transSend: false } })
   try {
     h.composer.textContent = '你好'
-    assert.equal(h.pressEnter(), false, '关掉发送翻译就不该拦')
+    assert.equal(h.pressEnter(), true, '发送翻译关闭时，中文 Enter 必须被拦下')
     await settle()
     assert.equal(h.translateCalls.length, 0)
-    assert.deepEqual(h.sent, ['你好'], '这是用户自己关的功能，原样发送')
+    assert.deepEqual(h.sent, [], '中文原文绝不能出网')
+    assert.equal(h.composer.textContent, '你好', '输入框内容必须保留，便于用户修改')
+    const notice = h.doc.getElementById('pix-translate-notice')
+    assert.ok(notice, '必须提示用户检测到中文输入')
+    assert.match(notice.textContent, /检测到中文输入/)
+    assert.match(notice.textContent, /已拦截发送/)
+  } finally { h.close() }
+})
+
+test('发送翻译关闭时：点击发送按钮同样拦截中文', async () => {
+  const h = await mount({ prefs: { transSend: false } })
+  try {
+    h.composer.textContent = '你好'
+    assert.equal(h.clickSendButton(), true, '按钮发送也必须被拦下')
+    await settle()
+    assert.equal(h.translateCalls.length, 0)
+    assert.deepEqual(h.sent, [], '中文原文绝不能出网')
+    assert.ok(h.doc.getElementById('pix-translate-notice'))
+  } finally { h.close() }
+})
+
+test('发送翻译关闭时：非中文仍按原行为发送', async () => {
+  const h = await mount({ prefs: { transSend: false } })
+  try {
+    h.composer.textContent = 'hello there'
+    assert.equal(h.pressEnter(), false, '非中文消息不该被中文闸拦截')
+    await settle()
+    assert.equal(h.translateCalls.length, 0)
+    assert.deepEqual(h.sent, ['hello there'])
   } finally { h.close() }
 })
 
