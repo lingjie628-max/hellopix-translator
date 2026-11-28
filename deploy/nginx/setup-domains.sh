@@ -80,7 +80,7 @@ write_https() {
     location ^~ /admin {
         return 404;
     }
-    location ^~ /apis/admin/ {
+    location ~* ^/apis/admin(/|$) {
         return 404;
     }
 
