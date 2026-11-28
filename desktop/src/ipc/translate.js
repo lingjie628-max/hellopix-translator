@@ -448,9 +448,9 @@ function registerTranslateIpc (deps) {
     // 出异常字符消耗时，靠它区分"用户点了译"和"扫描时自动翻"。
     const trigger = String(p.trigger || '').trim()
 
-    // 真机取证用：把**实际送给上游**的 source_text 记进客户端日志。
-    // 排查"译文里混进 UI 文案"这类问题时，没有这一行只能靠猜。
-    actions.log('translate', 'source_text=' + JSON.stringify(text) +
+    // 真机取证只记录长度。日志可能被用户整包发来排障，正文必须留在内存里，
+    // 不能把聊天内容、报价或联系方式写成明文副本。
+    actions.log('translate', 'source_len=' + text.length +
       ' · from=' + from + ' to=' + to + ' engine=' + engine + ' dir=' + (incoming ? 'in' : 'out') +
       ' trigger=' + (trigger || '-'))
 

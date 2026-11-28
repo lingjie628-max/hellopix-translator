@@ -4955,15 +4955,15 @@ function installVoiceConversionBridge () {
     const gate = sendableBody(box, expected)
     if (!gate.ok) {
       console.error('[Hello Pix] BLOCKED_' + gate.reason +
-        '：已拦下发送，未发出任何内容 · 正文=' + JSON.stringify(gate.actual))
+        '：已拦下发送，未发出任何内容 · 正文长度=' + gate.actual.length +
+        ' digest=' + bodyDigest(gate.actual).hash)
       // P0-1：BODY_MISMATCH 必须留下完整差异取证，否则真机只能看到"失败了"。
       if (gate.reason === 'BODY_MISMATCH') traceBodyMismatch(box, expected, gate.actual)
       trace('SEND_BLOCKED_' + gate.reason, { chars: String(gate.actual || '').length })
       return gate
     }
-    // 真机取证用：把**实际要发出去的正文**记进客户端日志。
-    // 排查"对方收到的和我以为的不一样"时，没有这一行只能靠猜。
-    console.info('[Hello Pix] 发送翻译 · 最终正文=' + JSON.stringify(gate.actual) + ' · trigger=manual_send')
+    // 真机取证只记录长度和事件。正文可能含合同、报价和联系方式，不能落盘。
+    console.info('[Hello Pix] 发送翻译 · 最终正文长度=' + gate.actual.length + ' · trigger=manual_send')
     sendActionPhase = 'sending'
     trace('PROGRAMMATIC_SEND_BEGIN', { chars: gate.actual.length })
     perfMark('sendBegin')
@@ -4990,12 +4990,13 @@ function installVoiceConversionBridge () {
     const gate = sendableBody(box, expected)
     if (!gate.ok) {
       console.error('[Hello Pix] BLOCKED_' + gate.reason +
-        '：已拦下发送，未发出任何内容 · 正文=' + JSON.stringify(gate.actual))
+        '：已拦下发送，未发出任何内容 · 正文长度=' + gate.actual.length +
+        ' digest=' + bodyDigest(gate.actual).hash)
       trace('SEND_BLOCKED_' + gate.reason, { via: via || 'user', chars: String(gate.actual || '').length })
       return gate
     }
     console.info('[Hello Pix] ' + (via === 'send_raw' ? '发送原文' : '用户授权发送') +
-      ' · 最终正文=' + JSON.stringify(gate.actual))
+      ' · 最终正文长度=' + gate.actual.length)
     sendActionPhase = 'sending'
     trace('PROGRAMMATIC_SEND_BEGIN', { via: via || 'user', chars: gate.actual.length })
     fireSend(box)

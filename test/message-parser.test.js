@@ -608,8 +608,9 @@ test('主进程独立再拦一次（不信任渲染进程）', () => {
   assert.ok(run.indexOf('stripBusyMarks(') > 0, '主进程没摘占位符')
   assert.ok(run.indexOf('stripBusyMarks(') < run.indexOf('getTransCached('),
     '必须在进缓存/发上游之前就摘掉')
-  // 真机取证：实际送上游的 source_text 要落到客户端日志里
-  assert.match(run, /source_text=/, '没有记录 source_text，真机出问题只能靠猜')
+  // 真机取证：只记录长度，绝不能把聊天正文落进客户端日志
+  assert.match(run, /source_len=/, '没有记录原文长度，真机出问题只能靠猜')
+  assert.doesNotMatch(run, /source_text=/, '聊天正文不得写进客户端日志')
 })
 
 test('消息归档不落占位符，且归档调用点保持不变', () => {
