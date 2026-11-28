@@ -17,4 +17,9 @@ test('production security verifies passwords asynchronously', async () => {
   const hash = await pending
   assert.equal(await security.verifyPassword({ password: hash }, 'AsyncPass123'), true)
   assert.equal(await security.verifyPassword({ password: hash }, 'WrongPass123'), false)
+  assert.equal(
+    await security.verifyPassword({ password: 'LegacyPass123' }, 'LegacyPass123'),
+    true,
+    '切换为异步 scrypt 不能锁死历史明文哈希账号'
+  )
 })

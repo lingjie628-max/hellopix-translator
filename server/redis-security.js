@@ -98,6 +98,15 @@ function createRedisSecurity(options) {
     return sessionStore.revokeSubject(type, subjectId)
   }
 
+  async function verifyPassword(record, supplied) {
+    const encoded = record && typeof record === 'object' ? record.password : record
+    const stored = String(encoded || '')
+    // 保留旧版 `security.verifyPassword` 的兼容分支：历史上若还有明文哈希，
+    // 改用异步 scrypt 不能顺带把这类存量账号锁死。
+    if (!stored.startsWith('scrypt$')) return timingEqual(stored, supplied)
+    return passwordCrypto.verifyPassword(stored, supplied)
+  }
+
   async function csrf(req, res, next) {
     try {
       if (SAFE_METHODS.has(String(req.method || '').toUpperCase())) return next()
@@ -127,10 +136,7 @@ function createRedisSecurity(options) {
     // 生产鉴权走异步 scrypt：同步实现每次会阻塞事件循环约 35ms，
     // 分布式登录流量下会把所有正常请求一起拖慢。
     hashPassword: passwordCrypto.hashPassword,
-    verifyPassword: (record, password) => passwordCrypto.verifyPassword(
-      record && typeof record === 'object' ? record.password : record,
-      password
-    ),
+    verifyPassword,
     createSession,
     resolveSession,
     destroySession,
