@@ -2939,6 +2939,7 @@ function installVoiceConversionBridge () {
     TRANSLATE_FAILED: '翻译服务暂不可用，请稍后重试',
     SEND_CHINESE_BLOCKED: '检测到中文输入，已拦截发送。请改用目标语言，或在翻译设置中开启「发送翻译」。',
     SEND_TARGET_CHINESE_BLOCKED: '检测到中文输入，但发送翻译的目标语言也是中文，无法发送非中文内容。',
+    SEND_TRANSLATION_STILL_CHINESE: '翻译结果仍然包含中文，消息未发送。请重试翻译或更换翻译通道。',
     // 网络传输层：与"翻译服务坏了"分开说，否则用户会一直以为是我们这边的问题。
     NETWORK_UNREACHABLE: '连不上服务器，请检查网络后重试',
     NETWORK_TIMEOUT: '服务器响应超时，请稍后重试',
@@ -4364,8 +4365,22 @@ function installVoiceConversionBridge () {
       res = { ok: false, code: 'CLIENT_EXCEPTION', out: '', err: (e && e.message) || '' }
     }
     const out = String((res && res.out) || '')
-    if (!out) {
-      const code = String((res && res.code) || 'TRANSLATE_FAILED')
+    const translatedText = out
+      ? (out === masked.masked
+          ? raw
+          // 回填顺序：先 URL 再 emoji。
+          //
+          // 两套占位符形态不同（[[n]] / {{en}}），理论上顺序无关；但先 URL
+          // 是有意的 —— URL 一旦丢了就是"链接点不开"，比表情位置不完美严重，
+          // 让它在更早一轮拿到最准确的位置。
+          : MessageParser.restoreEmoji(MessageParser.restoreUrls(out, masked.urls), masked.emojis))
+      : ''
+    const targetAllowsHan = /^(zh|ja)(?:-|$)/i.test(String(prefs.sendTo || ''))
+    const translationStillChinese = !!out && !targetAllowsHan && hasChinese(translatedText)
+    if (!out || translationStillChinese) {
+      const code = !out
+        ? String((res && res.code) || 'TRANSLATE_FAILED')
+        : 'SEND_TRANSLATION_STILL_CHINESE'
       lastSendFail = { code: code, reason: (res && res.err) || '', at: Date.now(), trigger: TRIGGER_SEND }
       // D：翻译失败 → **一个字节都不发**。原文本来就在输入框里（我们没动过它），
       //    这里再写一次只是兜底，然后弹可操作的提示。
@@ -4386,23 +4401,23 @@ function installVoiceConversionBridge () {
       const netText = (code === 'NETWORK_UNREACHABLE' || code === 'NETWORK_TIMEOUT'
         || code === 'NETWORK_BACKOFF'
         || code === 'SERVER_BAD_RESPONSE') ? String(NOTICE_TEXT[code] || '') : ''
+      const resultText = code === 'SEND_TRANSLATION_STILL_CHINESE'
+        ? String(NOTICE_TEXT[code] || '')
+        : ''
       showSendFailureNotice(box, raw, masked, {
-        title: netText ? '网络异常，消息未发送' : '翻译失败，消息未发送',
-        hint: netText ? (netText + ' ' + SEND_FAIL_HINT) : SEND_FAIL_HINT,
+        title: resultText
+          ? '翻译结果仍包含中文，消息未发送'
+          : (netText ? '网络异常，消息未发送' : '翻译失败，消息未发送'),
+        hint: resultText
+          ? resultText
+          : (netText ? (netText + ' ' + SEND_FAIL_HINT) : SEND_FAIL_HINT),
         code: code
       })
       perfMark('uiClosed')
       perfEmit('translate_failed', { code: code, engine: prefs.engine || '-', chars: raw.length })
       return false
     }
-    const finalText = out === masked.masked
-      ? raw
-      // 回填顺序：先 URL 再 emoji。
-      //
-      // 两套占位符形态不同（[[n]] / {{en}}），理论上顺序无关；但先 URL
-      // 是有意的 —— URL 一旦丢了就是"链接点不开"，比表情位置不完美严重，
-      // 让它在更早一轮拿到最准确的位置。
-      : MessageParser.restoreEmoji(MessageParser.restoreUrls(out, masked.urls), masked.emojis)
+    const finalText = translatedText
     // ★ 不收起提示，而是切到「正在发送…」★
     //   译文已经拿到，但**还没发出去**。老实现在这里直接 hideSendBusy()，
     //   于是原生输入 + 沉降 + 发送这段界面空白，用户会以为卡住而反复按回车。

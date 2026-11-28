@@ -681,6 +681,19 @@ test('发送翻译开启但目标语言是中文：中文源文仍必须拦截�
   } finally { h.close() }
 })
 
+test('翻译服务把中文原样返回时：最终结果校验必须拦下，绝不发送中文', async () => {
+  const raw = '你好，这段没有被真正翻译'
+  const h = await mount({ translation: raw, prefs: { transSend: true, sendTo: 'en' } })
+  try {
+    h.composer.textContent = raw
+    assert.equal(h.pressEnter(), true)
+    const notice = await untilSendFailure(h)
+    assert.deepEqual(h.sent, [], '翻译结果仍是中文时，一个字节都不能发')
+    assert.equal(h.composer.textContent, raw, '原文应保留在输入框里')
+    assert.match(notice.textContent, /翻译结果仍包含中文/)
+  } finally { h.close() }
+})
+
 test('英文发英文：本地已能确认是目标语言 → 跳过翻译，原样发送', async () => {
   // ## 这条断言变过两次，两次都是被真机问题逼出来的
   //
