@@ -109,6 +109,21 @@ pg_restore --list /var/backups/hello-pix/<dump>
 - 压缩请求体已显式拒绝（415）；业务客户端不应发送 `Content-Encoding: gzip/br`。
 - `/health` 只是 liveness；部署监控与发布验收必须使用带 DB/Redis/迁移检查的 `/ready`。
 
+## 2026-11-29 1.3.18 隐私与稳定性修复上线
+
+- 发布分支：`release/1.3.18`
+- 上线时间：`2026-11-29 00:28 CST`
+- 桌面发布记录：Windows x64 #196、macOS x64 #197、macOS arm64 #198
+- 1.3.17 的 #193/#194/#195 已停用并保留，安装包继续用于回滚。
+- 本次修复聊天正文明文落客户端日志、畸形 Cookie 500、生产同步 scrypt
+  阻塞事件循环、撞单提醒 IPC 来源边界和部署模板大小写回归。
+- Web bundle：`dist/js/index.660e6034.js`
+- 全量测试：`2888 tests / 2803 pass / 0 fail / 85 skipped`
+- 客户端产物闸门：`20/20` 通过；macOS ad-hoc 签名与两个 DMG 校验通过。
+- 生产 `/ready` 200；畸形 Cookie 实测 401；服务 active，`NRestarts=0`。
+- 发布前快照：`/root/hello-pix-release-1.3.18-20261129-002824`
+- 详细产物指纹、验收和回滚：`docs/1.3.18-发布与回滚.md`
+
 ## 2026-11-18 1.3.12 发布
 
 - 发布分支：`release/1.3.12`
