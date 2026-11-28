@@ -316,7 +316,8 @@ function registerAppIpc (deps) {
   // 撞单提醒查询。客户端每 8 秒的 session 轮询顺带拉一次，
   // 不另开定时器、也不上 WebSocket —— 撞单不是高频交易，
   // "8 秒内知道"和"立刻知道"对结果没有区别。
-  reg.handleUnsafe('customer:reminders', async () => {
+  // 轮询只由主界面发起，不属于远程客页能力；必须走统一的主窗口来源校验。
+  reg.handle('customer:reminders', async () => {
     try {
       const data = await actions.api('/customer/reminders')
       return data && data.items ? data.items : []

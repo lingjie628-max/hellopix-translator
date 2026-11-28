@@ -59,10 +59,10 @@ function harness (opts) {
   return { handlers, unsafe, calls, presets }
 }
 
-test('customer:* 归客页调用，必须走 handleUnsafe；其余走受保护 handle', () => {
+test('只有 customer:ingest 归客页调用；轮询与其它通道走受保护 handle', () => {
   const { unsafe } = harness()
   assert.ok(unsafe.has('customer:ingest'))
-  assert.ok(unsafe.has('customer:reminders'))
+  assert.equal(unsafe.has('customer:reminders'), false)
   for (const ch of ['app:platforms', 'app:preset', 'app:savePreset', 'app:version', 'app:checkUpdate']) {
     assert.equal(unsafe.has(ch), false, ch + ' 不该对客页开放')
   }
