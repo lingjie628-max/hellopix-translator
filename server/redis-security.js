@@ -1,7 +1,8 @@
 'use strict'
 
 const crypto = require('crypto')
-const { createSecurity, hashPassword, verifyPassword } = require('./security')
+const { createSecurity } = require('./security')
+const passwordCrypto = require('./lib/password')
 const stores = require('./stores')
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
@@ -123,8 +124,13 @@ function createRedisSecurity(options) {
   return {
     cookieNames,
     parseCookies: memorySecurity.parseCookies,
-    hashPassword,
-    verifyPassword,
+    // 生产鉴权走异步 scrypt：同步实现每次会阻塞事件循环约 35ms，
+    // 分布式登录流量下会把所有正常请求一起拖慢。
+    hashPassword: passwordCrypto.hashPassword,
+    verifyPassword: (record, password) => passwordCrypto.verifyPassword(
+      record && typeof record === 'object' ? record.password : record,
+      password
+    ),
     createSession,
     resolveSession,
     destroySession,
